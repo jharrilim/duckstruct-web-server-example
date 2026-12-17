@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fruit shop</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/style.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Fruit shop</h1>
+      <p id="problem" role="alert" hidden></p>
+
+      <section aria-labelledby="fruits-title">
+        <h2 id="fruits-title">Fruits for sale</h2>
+        <ul id="fruits"></ul>
+      </section>
+
+      <section aria-labelledby="purchases-title">
+        <h2 id="purchases-title">Your purchases</h2>
+        <p id="empty" hidden>You haven't bought anything yet.</p>
+        <table id="purchases" hidden>
+          <thead>
+            <tr>
+              <th scope="col">Fruit</th>
+              <th scope="col">Quantity</th>
+              <th scope="col" class="money">Cost</th>
+              <th scope="col"><span class="unseen">Cancel</span></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" colspan="2">Total</th>
+              <td id="total" class="money"></td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </section>
+    </main>
+  </body>
+</html>

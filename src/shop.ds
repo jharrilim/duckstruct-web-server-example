@@ -1,0 +1,118 @@
+// The shop's database: the fruits it sells, and what's been bought.
+use sqlite::{ open, Db }
+
+// Prices are in cents, so that adding them up is exact.
+pub struct Fruit { id: number, name: string, emoji: string, price: number }
+
+// `price` is what one cost when it was bought.
+pub struct Purchase {
+  id: number,
+  fruit: string,
+  emoji: string,
+  price: number,
+  quantity: number,
+}
+
+pub let MOST = 100
+
+// Opens the database, making its tables and stocking the shop the first time.
+pub f open_shop(path: string) {
+  let db = open(path)?
+  db.exec("
+    pragma foreign_keys = on;
+    create table if not exists fruits (
+      id integer primary key,
+      name text not null unique,
+      emoji text not null,
+      price integer not null
+    );
+    create table if not exists purchases (
+      id integer primary key,
+      fruit_id integer not null references fruits (id),
+      price integer not null,
+      quantity integer not null check (quantity > 0)
+    );
+    insert or ignore into fruits (name, emoji, price) values
+      ('Apple', '🍎', 60),
+      ('Banana', '🍌', 25),
+      ('Cherries', '🍒', 450),
+      ('Mango', '🥭', 199),
+      ('Orange', '🍊', 80),
+      ('Pineapple', '🍍', 375);
+  ")?
+  db
+}
+
+pub f fruits(db: Db) {
+  let rows = db.query("select * from fruits order by name", [])?
+  for row in rows |[]| |all| all.push(Fruit::from_row(row)?)
+}
+
+let PURCHASES = "
+  select purchases.id, fruits.name as fruit, fruits.emoji, purchases.price, purchases.quantity
+  from purchases join fruits on fruits.id = purchases.fruit_id
+"
+
+pub f purchases(db: Db) {
+  let rows = db.query(PURCHASES + " order by purchases.id", [])?
+  for row in rows |[]| |all| all.push(Purchase::from_row(row)?)
+}
+
+// `None` if there's no such purchase.
+pub f purchase(db: Db, id: string | number) =
+  match db.query_one(PURCHASES + " where purchases.id = ?", [id])? {
+    Option::Some { value: row } => Option::Some { value: Purchase::from_row(row)? },
+    Option::None => Option::None,
+  }
+
+// Buys a fruit at today's price: `None` if the shop doesn't sell it.
+pub f buy(db: Db, fruit_id: number, quantity: number) {
+  let added = db.run(
+    "insert into purchases (fruit_id, price, quantity) select id, price, ? from fruits where id = ?",
+    [quantity, fruit_id],
+  )?
+  if added.changes == 0 { Option::None } else { purchase(db, added.last_id)? }
+}
+
+// The purchase as it is afterwards: `None` if there's no such purchase.
+pub f change_quantity(db: Db, id: string, quantity: number) {
+  db.run("update purchases set quantity = ? where id = ?", [quantity, id])?
+  purchase(db, id)?
+}
+
+// Whether there was such a purchase.
+pub f cancel(db: Db, id: string) = db.run("delete from purchases where id = ?", [id])?.changes > 0
+
+pub f can_buy(quantity: number) = quantity >= 1 && quantity <= MOST && quantity % 1 == 0
+
+test "buys, changes and cancels" {
+  let db = open_shop(":memory:")?
+  assert(fruits(db)?.length() == 6)
+
+  let Option::Some { value: bought } = buy(db, 1, 3)? else { assert(false, "wasn't bought") }
+  assert(bought.fruit == "Apple")
+  assert(bought.price == 60)
+  assert(bought.quantity == 3)
+
+  let id = "${bought.id}"
+  let Option::Some { value: changed } = change_quantity(db, id, 5)? else {
+    assert(false, "wasn't changed")
+  }
+  assert(changed.quantity == 5)
+  assert(purchases(db)?.length() == 1)
+
+  assert(cancel(db, id)?)
+  assert(!cancel(db, id)?)
+  assert(purchases(db)?.length() == 0)
+}
+
+test "a fruit that isn't sold can't be bought" {
+  let db = open_shop(":memory:")?
+  assert(buy(db, 99, 1)? == Option::None)
+  assert(purchases(db)?.length() == 0)
+}
+
+test "quantities are whole numbers from 1 to 100" {
+  assert(can_buy(1) && can_buy(100))
+  assert(!can_buy(0) && !can_buy(-1) && !can_buy(1.5) && !can_buy(101))
+}

@@ -1,0 +1,121 @@
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#fff8e1, #1d2126);
+  --text: light-dark(#2b2b2b, #ececec);
+  --line: light-dark(#e2d5ac, #3b424b);
+  --accent: light-dark(#8a5000, #ffc83d);
+  --on-accent: light-dark(#ffffff, #1d2126);
+  --problem: light-dark(#a61b1b, #ff9c9c);
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+h1 {
+  margin: 0;
+  color: var(--accent);
+}
+
+h2 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+#problem {
+  color: var(--problem);
+}
+
+#fruits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#fruits li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+input,
+button {
+  box-sizing: border-box;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+input {
+  width: 4.5rem;
+}
+
+button {
+  cursor: pointer;
+}
+
+form button {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+td:last-child {
+  text-align: right;
+}
+
+th.money,
+td.money {
+  padding-right: 1rem;
+  text-align: right;
+}
+
+.money {
+  font-variant-numeric: tabular-nums;
+}
+
+tfoot :is(th, td) {
+  border: 0;
+  font-weight: bold;
+}
+
+.unseen {
+  position: absolute;
+  clip-path: inset(50%);
+}

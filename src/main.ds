@@ -1,0 +1,99 @@
+// A fruit shop: a page in `public/`, and the JSON API it uses to buy fruits.
+use file::{ read }
+use http::{ Server, html, json, text, Request, Response }
+use os::{ env }
+use shop::{ open_shop, fruits, purchases, purchase, buy, change_quantity, cancel, can_buy, MOST }
+use shop::{ Fruit, Purchase }
+
+// What the API reads and answers with.
+struct NewPurchase { fruit_id: number, quantity: number }
+struct NewQuantity { quantity: number }
+struct FruitList { fruits: [Fruit] }
+struct PurchaseList { purchases: [Purchase] }
+struct Problem { error: string }
+
+// An environment variable's value, or `otherwise` when it isn't set.
+f setting(name: string, otherwise: string) = match env(name) {
+  Option::Some { value } => value,
+  Option::None => otherwise,
+}
+
+let db = open_shop(setting("DATABASE", "shop.db"))?
+
+// Middleware: runs before every route. This one logs the request and passes it on.
+f logged(req: Request) {
+  print(req.method + " " + req.path)
+  req
+}
+
+// The files are read on every request, so an edit shows up when the page is refreshed.
+// If one can't be read, `?` makes the answer a 500, and the reason is written to stderr.
+f home(req: Request) = html(200, read("public/index.html").await?)
+
+f style(req: Request) =
+  text(200, read("public/style.css").await?).set_header("content-type", "text/css; charset=utf-8")
+
+f script(req: Request) = text(200, read("public/app.js").await?).set_header(
+  "content-type",
+  "text/javascript; charset=utf-8",
+)
+
+f problem(status: number, why: string) = json(status, Problem::to_json(Problem { error: why }))
+f bad_quantity() = problem(400, "the quantity must be a whole number from 1 to ${MOST}")
+f no_purchase(req: Request) = problem(404, "no purchase " + req.param("id"))
+
+// GET /api/fruits
+f list_fruits(req: Request) = json(200, FruitList::to_json(FruitList { fruits: fruits(db)? }))
+
+// GET /api/purchases
+f list_purchases(req: Request) =
+  json(200, PurchaseList::to_json(PurchaseList { purchases: purchases(db)? }))
+
+// GET /api/purchases/:id
+f one_purchase(req: Request) = match purchase(db, req.param("id"))? {
+  Option::Some { value } => json(200, Purchase::to_json(value)),
+  Option::None => no_purchase(req),
+}
+
+// POST /api/purchases, with a body like {"fruit_id": 1, "quantity": 3}
+f add_purchase(req: Request) = match NewPurchase::decode(req.body.to_text_lossy()) {
+  Result::Ok { value: { fruit_id, quantity } } =>
+    if !can_buy(quantity) { bad_quantity() }
+    else match buy(db, fruit_id, quantity)? {
+      Option::Some { value } => json(201, Purchase::to_json(value)),
+      Option::None => problem(400, "no fruit ${fruit_id}"),
+    },
+  Result::Err { error } => problem(400, error.message()),
+}
+
+// PUT /api/purchases/:id, with a body like {"quantity": 5}
+f update_purchase(req: Request) = match NewQuantity::decode(req.body.to_text_lossy()) {
+  Result::Ok { value: { quantity } } =>
+    if !can_buy(quantity) { bad_quantity() }
+    else match change_quantity(db, req.param("id"), quantity)? {
+      Option::Some { value } => json(200, Purchase::to_json(value)),
+      Option::None => no_purchase(req),
+    },
+  Result::Err { error } => problem(400, error.message()),
+}
+
+// DELETE /api/purchases/:id
+f delete_purchase(req: Request) =
+  if cancel(db, req.param("id"))? { Response { status: 204, headers: [], body: b"" } }
+  else { no_purchase(req) }
+
+let server = Server {}
+  .middleware(logged)
+  .get("/", home)
+  .get("/style.css", style)
+  .get("/app.js", script)
+  .get("/api/fruits", list_fruits)
+  .get("/api/purchases", list_purchases)
+  .get("/api/purchases/:id", one_purchase)
+  .post("/api/purchases", add_purchase)
+  .put("/api/purchases/:id", update_purchase)
+  .delete("/api/purchases/:id", delete_purchase)
+
+let address = "127.0.0.1:" + setting("PORT", "8080")
+print("listening on http://" + address)
+server.listen(address).await?
