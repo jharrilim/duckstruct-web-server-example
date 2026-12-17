@@ -3,6 +3,8 @@
 A fruit shop written in Duckstruct: a page for buying fruits, the JSON API behind it, and a
 SQLite database that keeps what was bought.
 
+<img src="screenshot.png" width="480" alt="The shop's page: six fruits for sale, each with a price, a quantity and a Buy button, above a table of purchases with their costs and total">
+
 - `src/main.ds`: the server and its routes
 - `src/shop.ds`: the database, with its tests
 - `public/`: the page
