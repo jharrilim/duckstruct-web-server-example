@@ -115,6 +115,14 @@ tfoot :is(th, td) {
   font-weight: bold;
 }
 
+footer {
+  margin-top: 3rem;
+}
+
+a {
+  color: var(--accent);
+}
+
 .unseen {
   position: absolute;
   clip-path: inset(50%);
